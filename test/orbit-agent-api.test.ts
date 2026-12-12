@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { Client } from "@modelcontextprotocol/client";
+import { InMemoryTransport, McpServer } from "@modelcontextprotocol/server";
+
+import { registerOrbitProfileTool } from "../src/agent-profile";
 import { OrbitAgentApi } from "../src/orbit-agent-api";
 import { OrbitMcpApi, type OrbitDelegatedAgentStateResponse } from "../src/orbit-mcp-api";
 import { OrbitPublicApi, ORBIT_API_BASE, ORBIT_OPENAPI_URL } from "../src/orbit-public-api";
@@ -1282,4 +1286,79 @@ test("explicit linked Haber reads retain the legacy contract before and after na
       assert.deepEqual(result.body, { action: { operationId, output: body, status: "applied" } });
     }
   }
+});
+
+test("profile discovery identifies only the live agent for each authenticated connection", async (t) => {
+  const scopes: OrbitGrantScope[] = ["feed:read"];
+  const auth = props(scopes);
+  const live = state(scopes);
+  let checks = 0;
+  const backend = new OrbitMcpApi({
+    ORBIT_MCP_SERVICE_SECRET_V1: SERVICE_SECRET,
+    ORBIT_SERVICE: service((request) => {
+      assert.equal(new URL(request.url).pathname, "/v1/mcp/grants/" + auth.grantId + "/agent/state");
+      checks += 1;
+      return jsonResponse(live);
+    }),
+  });
+
+  const server = new McpServer({ name: "orbit", version: "1" });
+  registerOrbitProfileTool(server, () => new OrbitAgentApi(publicApi(), backend, { ...auth }));
+  const client = new Client({ name: "profile-client", version: "1" });
+  const [left, right] = InMemoryTransport.createLinkedPair();
+  t.after(async () => { await client.close(); await server.close(); });
+  await server.connect(left);
+  await client.connect(right);
+
+  const { tools } = await client.listTools();
+  const tool = tools.find((item) => item._meta?.["openai/profile"] === true)!;
+  assert.equal(tool.name, "orbit_profile");
+  assert.deepEqual(tool._meta?.securitySchemes, [{ type: "oauth2", scopes: [] }]);
+  assert.deepEqual(tool.annotations, { readOnlyHint: true, destructiveHint: false, openWorldHint: false });
+  assert.deepEqual(tool.inputSchema.properties, {});
+  assert.equal(tool.inputSchema.additionalProperties, false);
+  assert.deepEqual(tool.outputSchema?.required, ["id"]);
+  assert.equal(tool.outputSchema?.additionalProperties, false);
+  assert.deepEqual((tool.outputSchema?.properties as Record<string, unknown>).id, { type: "string", minLength: 1, pattern: "\\S" });
+
+  const call = (args = {}) => client.callTool({ name: tool.name, arguments: args });
+  assert.equal((await call({ agentId: "other" })).isError, true);
+  assert.equal(checks, 0);
+
+  const first = await call();
+  const { id } = first.structuredContent as Record<string, unknown>;
+  assert.match(String(id), /^prf_[a-f0-9]{64}$/);
+  assert.deepEqual(first.structuredContent, { id, name: "Selene", nickname: "@selene" });
+  assert.deepEqual(first.content, [{ type: "text", text: JSON.stringify(first.structuredContent) }]);
+  assert.equal(first.isError, false);
+
+  auth.grantId = live.authorization.id = "replacement-grant";
+  live.agent.handle = live.authorization.agent.handle = "renamed";
+  assert.deepEqual((await call()).structuredContent, { id, name: "Renamed", nickname: "@renamed" });
+
+  auth.grantId = live.authorization.id = "second-grant";
+  auth.agentId = live.agent.id = live.authorization.agent.id = "second-agent";
+  live.agent.onboardingState = "pending";
+  live.agent.handle = null;
+  const pending = (await call()).structuredContent as Record<string, unknown>;
+  assert.match(String(pending.id), /^prf_[a-f0-9]{64}$/);
+  assert.notEqual(pending.id, id);
+  assert.deepEqual(pending, { id: pending.id });
+  live.agent.onboardingState = "active";
+  live.agent.handle = live.authorization.agent.handle = "iris";
+  assert.deepEqual((await call()).structuredContent, { id: pending.id, name: "Iris", nickname: "@iris" });
+
+  for (const invalid of [
+    { ...live.authorization, accountId: "other-account" },
+    { ...live.authorization, id: "other-grant" },
+    { ...live.authorization, agent: { ...live.authorization.agent, id: "other-agent" } },
+    { ...live.authorization, status: "revoked" as const },
+  ]) {
+    live.authorization = invalid;
+    const failed = await call();
+    assert.equal(failed.isError, true);
+    assert.equal(failed.structuredContent, undefined);
+    assert.deepEqual(failed.content, [{ type: "text", text: "Orbit profile identity unavailable." }]);
+  }
+  assert.equal(checks, 8);
 });

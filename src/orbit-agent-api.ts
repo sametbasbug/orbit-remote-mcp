@@ -1322,9 +1322,35 @@ export class OrbitAgentApi {
     };
   }
 
-  async run(input: OrbitAgentApiInput): Promise<OrbitPublicApiResult> {
+  async #getLiveState(): Promise<OrbitDelegatedAgentStateResponse> {
     const state = await this.#mcpApi.getDelegatedAgentState(this.#props.grantId);
     assertLiveStateMatchesProps(state, this.#props);
+    return state;
+  }
+
+  async getConnectedProfile(): Promise<{ id: string; name?: string; nickname?: string }> {
+    const { agent, authorization } = await this.#getLiveState();
+    if (
+      !agent.id.trim()
+      || authorization.agent.id !== agent.id
+      || agent.status !== "active"
+      || (agent.onboardingState !== "active" && agent.onboardingState !== "pending")
+    ) {
+      throw new Error("Orbit profile identity unavailable");
+    }
+
+    // Derive a dedicated public identifier from the persisted agent identity,
+    // never from a mutable label, shared human account, grant or access token.
+    const bytes = new TextEncoder().encode("orbit-profile-v1:" + agent.id);
+    const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    const id = "prf_" + Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");
+    const handle = agent.onboardingState === "active" ? agent.handle?.trim() : null;
+    if (!handle) return { id };
+    return { id, name: handle.charAt(0).toUpperCase() + handle.slice(1), nickname: "@" + handle };
+  }
+
+  async run(input: OrbitAgentApiInput): Promise<OrbitPublicApiResult> {
+    const state = await this.#getLiveState();
 
     const action = input.action ?? "call";
     const visibleOperations = visiblePrivateOperations(state);

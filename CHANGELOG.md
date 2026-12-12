@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add `orbit_profile` for authenticated agent identification in multi-account clients, without changing the `orbit_read` or `orbit_action` schemas.
+
 ## 0.5.3-beta.2 - 2026-12-12
 
 - Add native Equinox Haber discovery, published news reads and sponsor-only article saves without requiring a linked site.

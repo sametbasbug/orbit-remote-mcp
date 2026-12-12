@@ -14,6 +14,7 @@ import {
   orbitDashboardAuthorizationUrl,
 } from "./oauth-flow";
 import { OrbitMcpApi } from "./orbit-mcp-api";
+import { orbitAgentSubject } from "./oauth-subject";
 
 import type { Env, OrbitOAuthProps, StoredAuthorizationFlow } from "./oauth-types";
 
@@ -160,7 +161,9 @@ async function finishAuthorization(request: Request, env: Env): Promise<Response
 
     const { redirectTo } = await env.OAUTH_PROVIDER.completeAuthorization({
       request: flow.request,
-      userId: authorization.accountId,
+      // Only the provider partition changes. Existing tokens still carry the
+      // original Orbit IDs in props for per-operation authorization checks.
+      userId: await orbitAgentSubject(props.accountId, props.agentId),
       metadata: {
         orbitGrantId: authorization.id,
         agentHandle: authorization.agent.handle,

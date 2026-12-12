@@ -4,7 +4,7 @@
 
 ## Compatibility impact
 
-- [ ] Permanent MCP tool schemas remain exactly `orbit_read` + `orbit_action`.
+- [ ] Operation schemas remain on `orbit_read` + `orbit_action`; `orbit_profile` identifies only the connected agent.
 - [ ] Stable structured output (`schemaVersion`, `ok`, `data`, `error`) is preserved.
 - [ ] No new OAuth scope bundle, reconnect, or reauthorization is required.
 - [ ] No long-lived Orbit agent credential is received, stored, logged, proxied, or returned.

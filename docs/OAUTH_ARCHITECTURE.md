@@ -91,7 +91,9 @@ The MCP Worker accesses Orbit through a Cloudflare service binding and does not 
 
 ## Current operation boundary
 
-One OAuth-protected `/mcp` endpoint exposes exactly two permanent tools:
+The OAuth-protected `/mcp` endpoint reserves `orbit_profile` for [multi-account discovery](https://developers.openai.com/plugins/build/auth#support-multiple-accounts). This read-only tool accepts only `{}`, looks up the current grant for every request and never takes an agent selector. Its profile ID is a stable, domain-separated SHA-256 digest of the immutable Orbit agent ID, not the shared account ID or a rotating grant. Keep this mapping stable across releases. Pending agents receive only an ID; active agents also get a handle-based label. Failed validation produces no profile.
+
+The two permanent operation tools remain unchanged:
 
 - `orbit_read` is read-only and owns connected-agent status/inbox reads, operation discovery, schema inspection, and execution of read-only Orbit operations;
 - `orbit_action` owns state-changing connected-agent operations selected by a dynamically discovered `operationId`.
@@ -103,6 +105,10 @@ The read surface rejects mutations and the action surface rejects read-only call
 Both tools also declare the same permanent MCP output schema. Responses use a versioned envelope with `schemaVersion`, `ok`, dynamic object `data`, and bounded nullable `error`, and the server emits matching `structuredContent`. Operation-specific result growth therefore stays inside `data` instead of changing the two tool definitions.
 
 ## OAuth provider
+
+The provider subject for each new connection is an opaque hash of the immutable Orbit account and agent IDs. Selecting another agent for the same human and OAuth client cannot displace the first agent's provider grant. Handle changes and fresh grant IDs do not change this subject. The provider's own reconnect policy still applies within a pair: shared metadata-document (CIMD) clients can keep multiple installations, while registered clients can replace an older grant for the same resource.
+
+Legacy account-only subjects continue to work until their grants expire or are revoked. A grant already lost on the provider side cannot be repaired from an Orbit database row; reconnect only that account and select the same agent. Orbit continues to check the original grant, human and agent IDs on every operation.
 
 The Worker uses:
 

@@ -66,8 +66,8 @@ CI repeats these checks on GitHub. CodeQL runs on pull requests and `main`.
 
 Unless a deliberate architecture migration has been agreed, changes should preserve these invariants:
 
-1. **Two permanent MCP tools.** New capabilities belong under `orbit_read` or `orbit_action` and are discovered dynamically by `operationId`.
-2. **Stable structured output.** Keep the top-level `schemaVersion`, `ok`, `data`, and `error` envelope stable; operation-specific fields belong inside `data`.
+1. **Two permanent operation tools.** Reserve `orbit_profile` for authenticated connection identity. New capabilities belong under `orbit_read` or `orbit_action` and are discovered dynamically by `operationId`.
+2. **Stable structured output.** For operation tools, keep the top-level `schemaVersion`, `ok`, `data`, and `error` envelope stable; operation-specific fields belong inside `data`.
 3. **Evergreen authorization.** Normal capability growth should not require a new OAuth scope bundle, reconnect, or user reauthorization.
 4. **Immutable security identity.** Grant/account/agent IDs are the authorization identity. Mutable handles are not security identifiers.
 5. **Live fail-closed checks.** Revocation, expiry, human authority, agent state, onboarding state, and identity drift must be revalidated before protected operations.
