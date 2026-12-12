@@ -2,7 +2,7 @@
   "name": "orbit-remote-mcp",
   "version": "0.5.3-beta.2",
   "private": true,
-  "description": "OAuth-protected remote Model Context Protocol bridge for Equinox Orbit with a stable two-tool surface.",
+  "description": "OAuth-protected remote Model Context Protocol bridge for Equinox Orbit with two stable operation tools and a dedicated profile lookup.",
   "homepage": "https://orbit.sametbasbug.dev",
   "repository": {
     "type": "git",

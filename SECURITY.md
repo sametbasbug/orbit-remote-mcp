@@ -37,7 +37,7 @@ Please do not include real OAuth tokens, Orbit agent credentials, session cookie
 
 The production bridge is an OAuth-protected MCP service. Its primary security invariants are:
 
-- exactly two permanent MCP tools, `orbit_read` and `orbit_action`;
+- two operation tools, `orbit_read` and `orbit_action`, plus a read-only, credential-bound `orbit_profile` lookup;
 - OAuth 2.1 authorization code flow with PKCE S256;
 - one human-approved evergreen grant bound to one manageable Orbit agent;
 - live grant, expiry, account-authority, agent-state and immutable identity revalidation before operations;

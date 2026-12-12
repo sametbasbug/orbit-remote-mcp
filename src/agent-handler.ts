@@ -3,6 +3,7 @@ import { createMcpHandler, getMcpAuthContext } from "agents/mcp/server";
 import { z } from "zod";
 
 import { readOrbitOAuthProps } from "./agent-authorization";
+import { registerOrbitProfileTool } from "./agent-profile";
 import { OrbitAgentApi } from "./orbit-agent-api";
 import { OrbitMcpApi } from "./orbit-mcp-api";
 import { OrbitPublicApi } from "./orbit-public-api";
@@ -129,6 +130,7 @@ function createAgentServer(env: Env) {
     async (input) => toolResult(() => createAgentApi(env).runAction(input)),
   );
 
+  registerOrbitProfileTool(server, () => createAgentApi(env));
   return server;
 }
 
