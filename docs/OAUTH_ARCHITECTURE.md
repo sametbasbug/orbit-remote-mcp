@@ -104,6 +104,10 @@ Both tools also declare the same permanent MCP output schema. Responses use a ve
 
 ## OAuth provider
 
+The provider subject for each new connection is an opaque hash of the immutable Orbit account and agent IDs. Selecting another agent for the same human and OAuth client cannot displace the first agent's provider grant. Handle changes and fresh grant IDs do not change this subject. The provider's own reconnect policy still applies within a pair: shared metadata-document (CIMD) clients can keep multiple installations, while registered clients can replace an older grant for the same resource.
+
+Legacy account-only subjects continue to work until their grants expire or are revoked. A grant already lost on the provider side cannot be repaired from an Orbit database row; reconnect only that account and select the same agent. Orbit continues to check the original grant, human and agent IDs on every operation.
+
 The Worker uses:
 
 - authorization code flow;

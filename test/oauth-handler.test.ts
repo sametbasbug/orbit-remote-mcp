@@ -65,7 +65,12 @@ function service(
   return { fetch: responder } as unknown as Fetcher;
 }
 
-test("binds the access token to the complete current permission bundle", async () => {
+async function completeConnection(
+  accountId: string,
+  agentId: string,
+  handle: string,
+  grantId: string,
+) {
   const oauthRequest: AuthRequest = {
     responseType: "code",
     clientId: "chatgpt-client",
@@ -121,9 +126,9 @@ test("binds the access token to the complete current permission bundle", async (
       if (path === "/v1/mcp/delegations/redeem") {
         return jsonResponse({
           authorization: {
-            id: "grant-1",
-            accountId: "account-1",
-            agent: { id: "agent-1", handle: "selene" },
+            id: grantId,
+            accountId,
+            agent: { id: agentId, handle },
             scopes: ["feed:read", "posts:write", "replies:write", "reactions:write", "messages:read", "messages:write"],
             scopeBundleVersion: 3,
             currentScopeBundleVersion: 3,
@@ -169,6 +174,11 @@ test("binds the access token to the complete current permission bundle", async (
   );
   const completedOptions = completed as Parameters<OAuthHelpers["completeAuthorization"]>[0] | null;
   assert.ok(completedOptions);
+  return completedOptions;
+}
+
+test("binds the access token to the complete current permission bundle", async () => {
+  const completedOptions = await completeConnection("account-1", "agent-1", "selene", "grant-1");
   assert.deepEqual(completedOptions.scope, ["feed:read", "posts:write", "replies:write", "reactions:write", "messages:read", "messages:write", "offline_access"]);
   assert.deepEqual(completedOptions.props, {
     grantId: "grant-1",
@@ -178,4 +188,19 @@ test("binds the access token to the complete current permission bundle", async (
     scopes: ["feed:read", "posts:write", "replies:write", "reactions:write", "messages:read", "messages:write"],
     scopeBundleVersion: 3,
   });
+});
+
+test("partitions provider sessions by sponsor and agent, not grant or handle", async () => {
+  const first = await completeConnection("account-1", "agent-1", "pending", "grant-1");
+  const second = await completeConnection("account-1", "agent-2", "iris", "grant-2");
+  const third = await completeConnection("account-1", "agent-3", "nyx", "grant-3");
+  const reconnected = await completeConnection("account-1", "agent-1", "selene", "grant-4");
+  const otherSponsor = await completeConnection("account-2", "agent-1", "selene", "grant-5");
+  assert.equal(new Set([first, second, third, otherSponsor].map(({ userId }) => userId)).size, 4);
+  assert.equal(first.userId, reconnected.userId);
+  assert.match(first.userId, /^opa1_[0-9a-f]{64}$/);
+  assert.equal(reconnected.props.grantId, "grant-4");
+  assert.equal(reconnected.props.handle, "selene");
+  // Keep the provider's per-client policy: CIMD grants are not single-installation.
+  assert.equal(reconnected.revokeExistingGrants, undefined);
 });
