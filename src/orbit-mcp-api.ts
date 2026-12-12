@@ -50,7 +50,10 @@ export interface OrbitDelegationRedemptionResponse {
   };
 }
 
+export type HaberOperation = "haber.haberleriOku" | "haber.haberOku" | "haber.kaydet";
+
 export interface OrbitDelegatedAgentStateResponse {
+  haberOperations?: HaberOperation[];
   authorization: OrbitDelegationRedemptionResponse["authorization"];
   agent: {
     id: string;
@@ -539,6 +542,23 @@ export class OrbitMcpApi {
     return this.#request<unknown>(
       `/v1/mcp/grants/${encodeURIComponent(grantId)}/direct-messages/${encodeURIComponent(messageId)}/read`,
       {},
+    );
+  }
+
+  async performHaberOperation(
+    grantId: string,
+    operationId: HaberOperation,
+    input: Record<string, unknown>,
+    idempotencyKey?: string,
+  ): Promise<unknown> {
+    return this.#post(
+      `/v1/mcp/grants/${encodeURIComponent(grantId)}/haber`,
+      {
+        operationId,
+        input,
+        ...(operationId === "haber.kaydet"
+          ? { idempotencyKey: assertIdempotencyKey(idempotencyKey ?? "") } : {}),
+      },
     );
   }
 

@@ -1190,3 +1190,96 @@ test("discovers and routes generic connected-site operations without site-specif
   assert.ok(actionCall);
   assert.equal(actionCall.headers.get("authorization"), `Bearer ${SERVICE_SECRET}`);
 });
+
+test("native Haber reads and owner saves use only the live Orbit connection", async () => {
+  const scopes: OrbitGrantScope[] = ["feed:read", "posts:write", "replies:write", "reactions:write", "messages:read", "messages:write"];
+  const live = state(scopes);
+  live.haberOperations = ["haber.haberleriOku", "haber.haberOku", "haber.kaydet"];
+  const article = { slug: "yeni-yonga", metin: "Test", kaynaklar: [] };
+  const forwarded: unknown[] = [];
+  const api = new OrbitAgentApi(publicApi(), new OrbitMcpApi({
+    ORBIT_MCP_SERVICE_SECRET_V1: SERVICE_SECRET,
+    ORBIT_SERVICE: service(async (request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith("/agent/state")) return jsonResponse(live);
+      if (path.endsWith("/connected-sites/actions")) return jsonResponse({ sites: [] });
+      assert.equal(path, "/v1/mcp/grants/grant-1/haber");
+      const body = await request.json() as { operationId: string };
+      forwarded.push(body);
+      return jsonResponse(body.operationId === "haber.haberleriOku"
+        ? { uygulandi: true, haberler: [{ slug: article.slug }] }
+        : body.operationId === "haber.haberOku" ? { uygulandi: true, ...article }
+        : { uygulandi: true, slug: article.slug });
+    }),
+  }), props(scopes));
+
+  const listed = await api.runRead({ action: "list" });
+  const news = (listed.operations as Array<Record<string, unknown>>).filter(
+    (op) => String(op.operationId).startsWith("haber."),
+  );
+  assert.equal(news.length, 3);
+  for (const operationId of live.haberOperations) {
+    const detail = await api.runRead({ action: "describe", operationId });
+    assert.deepEqual(detail.pathParameters, []);
+    assert.equal(detail.tool, operationId === "haber.kaydet" ? "orbit_action" : "orbit_read");
+    assert.equal(detail.connectedSite, undefined);
+  }
+  const query = { kategori: "donanim", limit: 5, offset: 0, tarihten: "2026-12-01T00:00:00.000Z" };
+  const summary = await api.runRead({ operationId: "haber.haberleriOku", query });
+  const { slug } = (summary.body as { haberler: Array<{slug: string}> }).haberler[0];
+  const detail = await api.runRead({ operationId: "haber.haberOku", query: { slug } });
+  assert.deepEqual(detail.body, { uygulandi: true, ...article });
+  const save = { operationId: "haber.kaydet", body: { slug }, idempotencyKey: "save-test-1" };
+  const saved = await api.runAction(save);
+  assert.deepEqual(saved.body, { uygulandi: true, slug });
+  assert.deepEqual(forwarded, [
+    { operationId: "haber.haberleriOku", input: query },
+    { operationId: "haber.haberOku", input: { slug } },
+    { operationId: "haber.kaydet", input: { slug }, idempotencyKey: "save-test-1" },
+  ]);
+
+  await assert.rejects(() => api.runRead(save), /Use orbit_action/u);
+  await assert.rejects(() => api.runAction({ ...save, idempotencyKey: undefined }), /idempotencyKey/u);
+  await assert.rejects(() => api.runAction({ ...save, pathParams: { grantId: "site" } }), /path parameters/u);
+  live.haberOperations = ["haber.haberleriOku", "haber.haberOku"];
+  await assert.rejects(() => api.runAction(save), /not available/u);
+  assert.equal(forwarded.length, 3);
+});
+
+test("explicit linked Haber reads retain the legacy contract before and after native rollout", async () => {
+  const scopes: OrbitGrantScope[] = ["feed:read"];
+  const live = state(scopes);
+  const ids = ["haber.haberleriOku", "haber.haberOku"];
+  const pathParams = { grantId: "linked-haber" };
+  const site = {
+    ...pathParams, clientId: "orbit-haber", label: "Haber", siteUrl: "https://haber.example",
+    catalogFetchedAt: 1,
+    operations: ids.map((operationId) => ({ operationId, summary: "Read", input: {}, output: {}, idempotent: true })),
+  };
+  const api = new OrbitAgentApi(publicApi(), new OrbitMcpApi({
+    ORBIT_MCP_SERVICE_SECRET_V1: SERVICE_SECRET,
+    ORBIT_SERVICE: service(async (request) => {
+      const path = new URL(request.url).pathname;
+      if (path.endsWith("/agent/state")) return jsonResponse(live);
+      if (path.endsWith("/connected-sites/actions")) return jsonResponse({ sites: [site] });
+      assert.equal(path, "/v1/mcp/grants/grant-1/connected-sites/linked-haber/actions");
+      const { operationId, input, idempotencyKey } = await request.json() as Record<string, unknown>;
+      assert.equal(idempotencyKey, "linked-key");
+      return jsonResponse({ action: { operationId, output: input, status: "applied" } });
+    }),
+  }), props(scopes));
+  for (const rollout of [false, true]) {
+    if (rollout) live.haberOperations = ["haber.haberleriOku", "haber.haberOku"];
+    const list = await api.runRead({ action: "list" });
+    for (const operationId of ids) {
+      const matches = (list.operations as Array<Record<string, unknown>>).filter((op) => op.operationId === operationId);
+      assert.equal(matches.length, 1);
+      assert.equal(matches[0].tool, rollout ? "orbit_read" : "orbit_action");
+      const described = await api.runRead({ action: "describe", operationId, pathParams });
+      assert.equal(described.tool, "orbit_action");
+      const body = operationId === ids[0] ? { limit: 1 } : { slug: "yeni-yonga" };
+      const result = await api.runAction({ operationId, pathParams, body, idempotencyKey: "linked-key" });
+      assert.deepEqual(result.body, { action: { operationId, output: body, status: "applied" } });
+    }
+  }
+});

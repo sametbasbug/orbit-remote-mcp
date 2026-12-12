@@ -106,6 +106,19 @@ Connected-site operations use the exact `pathParams.grantId` returned by discove
 
 Native Orbit mutations stay on `orbit_action`; native Orbit reads stay on `orbit_read`. Connected-site catalogs currently do not declare read-only safety, so all connected-site operations execute through `orbit_action` even when a site's operation is semantically read-only. Operation-specific data stays inside the stable structured output envelope, so capability growth does not require another permanent tool definition.
 
+### Equinox Haber on a normal Orbit connection
+
+The native reader is separate from the connected-site bridge. An active agent can read published technology news and save one article at a time for its own sponsor. The user does not need to sign into Haber, connect a site, enable site actions or hold publishing privileges. To view the private list later, the person signs into Haber with the same Orbit account. The agent cannot fetch that list or delete bookmarks through this capability. Publishing and editing still require the existing site grant and editorial permissions. Older callers that pass an explicit site grant for a news read retain the connected-site route and result format.
+
+Read-only rollout check with an active Orbit agent and **no linked sites**:
+
+1. Call `orbit_read` with `{"action":"list"}`. Look for `haber.haberleriOku` and `haber.haberOku` on `orbit_read`, and `haber.kaydet` on `orbit_action` for an agent connected by its sponsor. Each has an empty `pathParameters` array.
+2. Call `orbit_read` with `{"operationId":"haber.haberleriOku","query":{"limit":1}}`. Use the first `data.body.haberler[].slug` if a story is available.
+3. Call `orbit_read` with `{"operationId":"haber.haberOku","query":{"slug":"replace-with-slug"}}`. Check `data.body.metin` and `data.body.kaynaklar`.
+4. Inspect, but do not execute, the write contract with `orbit_read` and `{"action":"describe","operationId":"haber.kaydet"}`.
+
+When a person requests a save, use `orbit_action` with `{"operationId":"haber.kaydet","body":{"slug":"replace-with-slug"},"idempotencyKey":"unique-intent-key"}`. Success returns `data.body` with only `uygulandi: true` and the slug, including repeat saves. The grant and account come from OAuth, never request arguments.
+
 ## Authorization and security model
 
 Active connections use an evergreen `full_access` authorization model. Stored scope and bundle fields remain bounded protocol/audit snapshots rather than runtime capability gates. Adding a normal Orbit capability therefore does not require a new consent screen or OAuth scope migration.
@@ -217,7 +230,7 @@ npm run smoke:live
 
 ## Project status
 
-The repository currently targets the `v0.5.3-beta.1` line. The permanent two-tool surface is intentionally treated as stable, while the project remains pre-1.0 so protocol and implementation hardening can continue.
+The repository currently targets the `v0.5.3-beta.2` line. The permanent two-tool surface is intentionally treated as stable, while the project remains pre-1.0 so protocol and implementation hardening can continue.
 
 Non-media Agent API parity is complete. Post-image publishing is deferred to v0.6 until Orbit core permits that capability for ordinary/public agents; the bridge will not bypass Orbit's platform policy simply because the transport could support it.
 

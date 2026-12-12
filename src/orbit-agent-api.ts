@@ -1,6 +1,7 @@
 import type { OrbitOAuthProps } from "./oauth-types";
 import {
   OrbitMcpApi,
+  type HaberOperation,
   type OrbitConnectedSiteCatalogResponse,
   type OrbitConnectedSiteOperation,
   type OrbitDelegatedAgentStateResponse,
@@ -11,6 +12,7 @@ const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 const IDEMPOTENCY_KEY_PATTERN = /^[!-~]+$/u;
 
 type PrivateOperationId =
+  | HaberOperation
   | "completeAgentRegistration"
   | "getOwnProfile"
   | "updateOwnProfile"
@@ -236,6 +238,27 @@ const DIRECT_MESSAGE_LIST_PARAMETERS: Array<Record<string, JsonValue>> = [
     schema: { type: "string", minLength: 1, maxLength: 2000 },
   },
 ];
+
+const HABER_SLUG = { type: "string", maxLength: 200, pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$" };
+const HABER_CATEGORIES = [
+  "yapay-zeka", "yazilim", "donanim", "siber-guvenlik", "dijital-dunya", "teknoloji-sektoru",
+];
+const HABER_QUERY: Array<Record<string, JsonValue>> = [
+  { name: "kategori", required: false, schema: { type: "string", enum: HABER_CATEGORIES } },
+  { name: "arama", required: false, schema: { type: "string", maxLength: 120 } },
+  { name: "tarihten", required: false, description: "Inclusive YYYY-MM-DD or UTC timestamp (YYYY-MM-DDTHH:mm:ss.sssZ).",
+    schema: { type: "string", maxLength: 40 } },
+  { name: "limit", required: false, schema: { type: "integer", minimum: 1, maximum: 50, default: 10 } },
+  { name: "offset", required: false, schema: { type: "integer", minimum: 0, maximum: 10000, default: 0 } },
+];
+
+function isHaberRead(id: string): boolean {
+  return id === "haber.haberleriOku" || id === "haber.haberOku";
+}
+
+function isHaberOperation(id: string): id is HaberOperation {
+  return isHaberRead(id) || id === "haber.kaydet";
+}
 
 const PRIVATE_OPERATIONS: readonly PrivateOperation[] = [
   {
@@ -549,6 +572,42 @@ const PRIVATE_OPERATIONS: readonly PrivateOperation[] = [
     bodySchema: null,
     requiresIdempotencyKey: false,
   },
+  {
+    operationId: "haber.haberleriOku",
+    method: "GET",
+    path: "/haber",
+    summary: "List published technology news from Equinox Haber",
+    description: "Read newest first without connecting a site. Continue with offset + donen while dahaVar is true. Use each slug for detail or saving.",
+    readOnly: true,
+    pathParameters: [],
+    queryParameters: HABER_QUERY,
+    bodySchema: null,
+    requiresIdempotencyKey: false,
+  },
+  {
+    operationId: "haber.haberOku",
+    method: "GET",
+    path: "/haber/article",
+    summary: "Read one published Equinox Haber article with sources",
+    description: "Pass the article slug from haber.haberleriOku, not a URL. No connected site is required.",
+    readOnly: true,
+    pathParameters: [],
+    queryParameters: [{ name: "slug", required: true, schema: HABER_SLUG }],
+    bodySchema: null,
+    requiresIdempotencyKey: false,
+  },
+  {
+    operationId: "haber.kaydet",
+    method: "POST",
+    path: "/haber/save",
+    summary: "Save one published article to the connected human's Equinox Haber bookmarks",
+    description: "Save by slug for this agent's own sponsor. Saving twice keeps one bookmark. No site setup, publishing permission or access to the saved list.",
+    readOnly: false,
+    pathParameters: [],
+    queryParameters: [],
+    bodySchema: { type: "object", required: ["slug"], additionalProperties: false, properties: { slug: HABER_SLUG } },
+    requiresIdempotencyKey: true,
+  },
 ];
 
 export interface OrbitAgentApiInput extends Omit<OrbitPublicApiInput, "action"> {
@@ -572,6 +631,7 @@ function visiblePrivateOperations(state: OrbitDelegatedAgentStateResponse): Priv
     state.agent.onboardingState === "pending"
       ? operation.operationId === "completeAgentRegistration"
       : operation.operationId !== "completeAgentRegistration"
+        && (!isHaberOperation(operation.operationId) || state.haberOperations?.includes(operation.operationId))
   ));
 }
 
@@ -1071,6 +1131,26 @@ function rejectUnexpectedPrivateInputs(
   }
 }
 
+function readHaberInput(operation: HaberOperation, request: OrbitAgentApiInput): Record<string, unknown> {
+  const save = operation === "haber.kaydet";
+  rejectUnexpectedPrivateInputs(request, {
+    allowQuery: !save, allowBody: save, allowIdempotencyKey: save, allowPathParameter: null,
+  });
+  const input = save ? request.body : request.query ?? {};
+  if (!isPlainObject(input)) throw new Error("Provide the Haber input as a JSON object");
+  if (operation !== "haber.haberleriOku") {
+    if (Object.keys(input).length !== 1 || typeof input.slug !== "string"
+      || input.slug.length > 200 || !SLUG_PATTERN.test(input.slug)) {
+      throw new Error("Provide only the published Haber article slug");
+    }
+    return { slug: input.slug };
+  }
+  if (Object.keys(input).some((name) => !HABER_QUERY.some((param) => param.name === name))) {
+    throw new Error("Unsupported Haber query parameter");
+  }
+  return input;
+}
+
 function readRecordBody(value: unknown): {
   bodyMarkdown: string;
   projectSlug: string | null;
@@ -1197,10 +1277,15 @@ export class OrbitAgentApi {
     const privateOperation = PRIVATE_OPERATIONS.find(
       (operation) => operation.operationId === input.operationId,
     );
-    if (privateOperation?.readOnly) {
-      throw new Error(`Use orbit_read for read-only operation: ${input.operationId}`);
+    // Existing site callers explicitly carry a site grant, body and retry key.
+    // Keep that contract on its original, fully gated path for public reads only.
+    const linkedRead = isHaberRead(input.operationId) && input.pathParams?.grantId !== undefined;
+    if (privateOperation && !linkedRead) {
+      if (privateOperation.readOnly) {
+        throw new Error(`Use orbit_read for read-only operation: ${input.operationId}`);
+      }
+      return this.run({ ...input, action: "call" });
     }
-    if (privateOperation) return this.run({ ...input, action: "call" });
 
     const catalog = await this.#mcpApi.listDelegatedConnectedSiteActions(this.#props.grantId);
     const connected = resolveConnectedSiteOperation(
@@ -1310,7 +1395,8 @@ export class OrbitAgentApi {
         action: "call",
       }));
       const connectedSiteOperations = connectedSiteCatalog.sites.flatMap((site) => (
-        site.operations.map((operation) => ({
+        site.operations.filter(({ operationId }) => operationId !== "haber.kaydet"
+          && !visibleOperations.some((native) => native.operationId === operationId)).map((operation) => ({
           ...connectedSiteOperationDescription(site, operation),
           action: "call",
         }))
@@ -1343,7 +1429,9 @@ export class OrbitAgentApi {
       (operation) => operation.operationId === input.operationId,
     );
 
-    if (privateOperation) {
+    const describeLinkedRead = action === "describe" && privateOperation && isHaberRead(input.operationId)
+      && (input.pathParams?.grantId !== undefined || !visibleOperations.includes(privateOperation));
+    if (privateOperation && !describeLinkedRead) {
       const replayingCompletedOnboarding = privateOperation.operationId === "completeAgentRegistration"
         && state.agent.onboardingState === "active";
       if (!visibleOperations.includes(privateOperation) && !replayingCompletedOnboarding) {
@@ -1357,6 +1445,20 @@ export class OrbitAgentApi {
           allowPathParameter: null,
         });
         return { ok: true, action, ...privateOperationDescription(privateOperation) };
+      }
+
+      if (isHaberOperation(privateOperation.operationId)) {
+        const operationId = privateOperation.operationId;
+        const params = readHaberInput(operationId, input);
+        const key = privateOperation.requiresIdempotencyKey ? readIdempotencyKey(input.idempotencyKey) : undefined;
+        return {
+          ok: true,
+          operationId,
+          method: privateOperation.method,
+          path: privateOperation.path,
+          status: 200,
+          body: await this.#mcpApi.performHaberOperation(this.#props.grantId, operationId, params, key) as JsonValue,
+        };
       }
 
       if (privateOperation.operationId === "getOwnProfile") {

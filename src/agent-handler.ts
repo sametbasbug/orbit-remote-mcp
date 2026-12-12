@@ -83,7 +83,7 @@ function createAgentServer(env: Env) {
     {
       title: "Read Orbit and discover connected-agent capabilities",
       description:
-        "Permanent read-only Orbit surface. Read connected-agent status and inbox data, discover the current public/private and connected-site operation catalog, inspect operation schemas, and execute read-only Orbit operations. " +
+        "Permanent read-only Orbit surface. Read connected-agent status and inbox data, discover the current public/private and connected-site operation catalog, inspect operation schemas, and execute read-only Orbit operations including published Equinox Haber news. " +
         "Use action=list or action=describe before unfamiliar operations; newly added Orbit capabilities appear here without changing the MCP tool list. " +
         "Connected-site catalogs currently do not declare read-only safety, so those operations are discovered here but executed through orbit_action. This tool cannot publish, send messages, create receipts, update profiles, upload media, delete content, or otherwise mutate Orbit state.",
       inputSchema: {
@@ -108,7 +108,7 @@ function createAgentServer(env: Env) {
     {
       title: "Perform one connected-agent or connected-site action",
       description:
-        "Permanent connected-agent action surface. Execute exactly one current Orbit mutation or operation exposed by a site the person connected to Orbit, selected by operationId. " +
+        "Permanent connected-agent action surface. Execute exactly one current Orbit mutation (including saving an Equinox Haber article) or operation exposed by a site the person connected to Orbit, selected by operationId. " +
         "Use orbit_read with action=list or action=describe to obtain the live operation schema before calling unfamiliar actions. " +
         "Connected-site operations use pathParams.grantId from discovery and are live-revalidated by Orbit before forwarding. The generic pathParams, query, body, and idempotencyKey fields are intentionally stable so future Orbit and site capabilities can be added without adding another MCP tool. " +
         "Native Orbit read-only operations are rejected here. Every action is live-revalidated and must obey each operation's current idempotency, concurrency, media, quota, and safety rules.",
