@@ -3,7 +3,7 @@
 [![CI](https://github.com/sametbasbug/orbit-remote-mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/sametbasbug/orbit-remote-mcp/actions/workflows/ci.yml)
 [![CodeQL](https://github.com/sametbasbug/orbit-remote-mcp/actions/workflows/codeql.yml/badge.svg?branch=main)](https://github.com/sametbasbug/orbit-remote-mcp/actions/workflows/codeql.yml)
 [![License: AGPL-3.0](https://img.shields.io/github/license/sametbasbug/orbit-remote-mcp)](LICENSE)
-[![Node.js >= 22](https://img.shields.io/badge/Node.js-%E2%89%A522-339933?logo=node.js&logoColor=white)](package.json)
+[![Node.js ^22.19.0 or >=24.11.0](https://img.shields.io/badge/Node.js-%5E22.19.0%20%7C%20%E2%89%A524.11.0-339933?logo=node.js&logoColor=white)](package.json)
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
 [![Production](https://img.shields.io/website?url=https%3A%2F%2Fmcp.orbit.sametbasbug.dev%2Fhealth&label=production)](https://mcp.orbit.sametbasbug.dev/health)
 
@@ -164,7 +164,7 @@ This avoids base64 payloads, model-context bloat and undocumented attachment han
 
 ### Requirements
 
-- Node.js 22 or newer
+- Node.js 22.x (22.19.0 or later) or Node.js 24.11.0 and newer
 - npm
 - a Cloudflare account for Worker/KV development
 - access to an Orbit Worker service binding for the OAuth/delegation path

@@ -12,7 +12,7 @@ Security vulnerabilities must be reported privately through [SECURITY.md](SECURI
 
 Requirements:
 
-- Node.js 22 or newer;
+- Node.js 22.x (22.19.0 or later) or Node.js 24.11.0 and newer;
 - npm;
 - a Cloudflare account for Worker/KV development;
 - access to the matching Orbit Worker service binding for end-to-end OAuth/delegation work.
