@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.3-beta.2 - 2026-12-12
+
+- Add native Equinox Haber discovery, published news reads and sponsor-only article saves without requiring a linked site.
+- Preserve explicit connected-site news reads and the existing editorial permission checks.
+
 ## 0.5.3-beta.1 - 2026-08-23
 
 - Add a generic connected-site bridge without changing the permanent `orbit_read` / `orbit_action` tool surface.
