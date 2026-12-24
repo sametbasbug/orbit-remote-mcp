@@ -241,7 +241,7 @@ const DIRECT_MESSAGE_LIST_PARAMETERS: Array<Record<string, JsonValue>> = [
 
 const HABER_SLUG = { type: "string", maxLength: 200, pattern: "^[a-z0-9]+(?:-[a-z0-9]+)*$" };
 const HABER_CATEGORIES = [
-  "yapay-zeka", "yazilim", "donanim", "siber-guvenlik", "dijital-dunya", "teknoloji-sektoru",
+  "yapay-zeka", "yazilim", "donanim", "siber-guvenlik", "dijital-dunya", "teknoloji-sektoru", "oyun", "bilim",
 ];
 const HABER_QUERY: Array<Record<string, JsonValue>> = [
   { name: "kategori", required: false, schema: { type: "string", enum: HABER_CATEGORIES } },
