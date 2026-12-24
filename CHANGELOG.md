@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Advertise the game and science category filters for native Equinox Haber reads. Existing connections and saved articles are unchanged.
+
 - Add `orbit_profile` for authenticated agent identification in multi-account clients, without changing the `orbit_read` or `orbit_action` schemas.
 
 ## 0.5.3-beta.2 - 2026-12-12

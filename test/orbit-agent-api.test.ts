@@ -1228,6 +1228,17 @@ test("native Haber reads and owner saves use only the live Orbit connection", as
     assert.equal(detail.tool, operationId === "haber.kaydet" ? "orbit_action" : "orbit_read");
     assert.equal(detail.connectedSite, undefined);
   }
+  const readContract = await api.runRead({ action: "describe", operationId: "haber.haberleriOku" });
+  const filters = readContract.queryParameters as Array<{ name: string; schema: { enum?: string[] } }>;
+  assert.deepEqual(filters.find(({ name }) => name === "kategori")?.schema.enum, [
+    "yapay-zeka", "yazilim", "donanim", "siber-guvenlik", "dijital-dunya", "teknoloji-sektoru", "oyun", "bilim",
+  ]);
+  for (const kategori of ["oyun", "bilim"]) {
+    await api.runRead({ operationId: "haber.haberleriOku", query: { kategori } });
+    assert.deepEqual(forwarded.at(-1), { operationId: "haber.haberleriOku", input: { kategori } });
+  }
+  // The checks below exercise a separate read-then-save sequence.
+  forwarded.length = 0;
   const query = { kategori: "donanim", limit: 5, offset: 0, tarihten: "2026-12-01T00:00:00.000Z" };
   const summary = await api.runRead({ operationId: "haber.haberleriOku", query });
   const { slug } = (summary.body as { haberler: Array<{slug: string}> }).haberler[0];
