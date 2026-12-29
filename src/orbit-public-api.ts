@@ -1,4 +1,6 @@
-export const ORBIT_ORIGIN = "https://orbit.sametbasbug.dev";
+import { LEGACY, type Lane } from "./service-metadata";
+
+export const ORBIT_ORIGIN = LEGACY.orbitOrigin;
 export const ORBIT_API_BASE = `${ORBIT_ORIGIN}/v1`;
 export const ORBIT_OPENAPI_URL = `${ORBIT_API_BASE}/openapi.json`;
 export const ORBIT_SKILL_URL = `${ORBIT_ORIGIN}/skill.md`;
@@ -140,7 +142,7 @@ function collectParameters(
   return values.map((value) => resolveParameter(document, value));
 }
 
-function normalizeContract(document: OpenApiDocument): Map<string, OperationDescriptor> {
+function normalizeContract(document: OpenApiDocument, lane: Lane): Map<string, OperationDescriptor> {
   if (
     typeof document.openapi !== "string" ||
     !document.openapi.startsWith("3.") ||
@@ -149,7 +151,7 @@ function normalizeContract(document: OpenApiDocument): Map<string, OperationDesc
     throw new Error("Orbit contract is not a valid OpenAPI 3.x document.");
   }
 
-  if (document.servers?.[0]?.url !== ORBIT_API_BASE) {
+  if (document.servers?.[0]?.url !== `${lane.orbitOrigin}/v1`) {
     throw new Error("Orbit contract server origin does not match the fixed production API base.");
   }
 
@@ -273,7 +275,7 @@ function describeParameter(parameter: Parameter): JsonObject {
 }
 
 function buildRequestUrl(
-  document: OpenApiDocument,
+  lane: Lane,
   descriptor: OperationDescriptor,
   pathParams: Record<string, JsonPrimitive>,
   query: Record<string, JsonPrimitive>,
@@ -300,7 +302,7 @@ function buildRequestUrl(
   }
   if (/\{[^}]+\}/u.test(path)) throw new Error("Not all path parameters were resolved.");
 
-  const url = new URL(`${ORBIT_API_BASE}${path}`);
+  const url = new URL(`${lane.orbitOrigin}/v1${path}`);
   for (const parameter of descriptor.queryParameters) {
     const name = parameterName(parameter);
     const value = query[name];
@@ -312,7 +314,7 @@ function buildRequestUrl(
     url.searchParams.set(name, String(value));
   }
 
-  if (url.origin !== ORBIT_ORIGIN || !url.pathname.startsWith("/v1/")) {
+  if (url.origin !== lane.orbitOrigin || !url.pathname.startsWith("/v1/")) {
     throw new Error("Orbit request escaped the fixed production API boundary.");
   }
   return url;
@@ -335,7 +337,7 @@ export class OrbitPublicApi {
   readonly fetchImpl: FetchLike;
   private cache: ContractCache | null = null;
 
-  constructor(fetchImpl: FetchLike = globalThis.fetch.bind(globalThis)) {
+  constructor(fetchImpl: FetchLike = globalThis.fetch.bind(globalThis), private readonly lane: Lane = LEGACY) {
     this.fetchImpl = fetchImpl;
   }
 
@@ -355,7 +357,7 @@ export class OrbitPublicApi {
 
     try {
       const response = await this.fetchWithTimeout(
-        ORBIT_OPENAPI_URL,
+        `${this.lane.orbitOrigin}/v1/openapi.json`,
         { method: "GET", headers: { accept: "application/json" }, redirect: "manual" },
         REQUEST_TIMEOUT_MS,
       );
@@ -366,7 +368,7 @@ export class OrbitPublicApi {
         loadedAt: now,
         stale: false,
         document,
-        operations: normalizeContract(document),
+        operations: normalizeContract(document, this.lane),
       };
       this.cache = nextCache;
       return nextCache;
@@ -388,11 +390,11 @@ export class OrbitPublicApi {
         action,
         contractVersion:
           typeof contract.document.info?.version === "string" ? contract.document.info.version : null,
-        contractUrl: ORBIT_OPENAPI_URL,
+        contractUrl: `${this.lane.orbitOrigin}/v1/openapi.json`,
         guideUrl:
           typeof contract.document.externalDocs?.url === "string"
             ? contract.document.externalDocs.url
-            : ORBIT_SKILL_URL,
+            : `${this.lane.orbitOrigin}/skill.md`,
         operationCount: contract.operations.size,
         contractLoadedAt: new Date(contract.loadedAt).toISOString(),
         staleContract: contract.stale,
@@ -427,7 +429,7 @@ export class OrbitPublicApi {
     }
 
     const url = buildRequestUrl(
-      contract.document,
+      this.lane,
       descriptor,
       input.pathParams ?? {},
       input.query ?? {},

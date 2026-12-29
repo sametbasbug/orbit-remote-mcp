@@ -1,4 +1,4 @@
-import { ORBIT_ORIGIN } from "./service-metadata";
+import { LEGACY, type Lane } from "./service-metadata";
 import type { Env } from "./oauth-types";
 import {
   isCanonicalOrbitGrantScopes,
@@ -262,9 +262,11 @@ async function parseJsonResponse<T>(response: Response): Promise<T> {
 
 export class OrbitMcpApi {
   readonly #service: Fetcher;
+  readonly #lane: Lane;
   readonly #serviceSecret: string;
 
-  constructor(env: Pick<Env, "ORBIT_SERVICE" | "ORBIT_MCP_SERVICE_SECRET_V1">) {
+  constructor(env: Pick<Env, "ORBIT_SERVICE" | "ORBIT_MCP_SERVICE_SECRET_V1" | "lane">) {
+    this.#lane = env.lane ?? LEGACY;
     this.#service = env.ORBIT_SERVICE;
     this.#serviceSecret = assertServiceSecret(env.ORBIT_MCP_SERVICE_SECRET_V1);
   }
@@ -612,7 +614,7 @@ export class OrbitMcpApi {
       accept: "application/json",
     });
     if (idempotencyKey) headers.set("idempotency-key", idempotencyKey);
-    const request = new Request(`${ORBIT_ORIGIN}${path}`, {
+    const request = new Request(`${this.#lane.orbitOrigin}${path}`, {
       method,
       headers,
       body: JSON.stringify(body),

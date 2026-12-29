@@ -1,16 +1,7 @@
-import { OrbitPublicApi, ORBIT_OPENAPI_URL, ORBIT_SKILL_URL } from "./orbit-public-api";
-import {
-  OAUTH_AUTHORIZE_URL,
-  OAUTH_REGISTER_URL,
-  OAUTH_TOKEN_URL,
-  PRIMARY_MCP_URL,
-  RETIRED_AGENT_MCP_URL,
-  SERVICE_MODE,
-  SERVICE_NAME,
-  SERVICE_VERSION,
-} from "./service-metadata";
+import { OrbitPublicApi } from "./orbit-public-api";
+import { CURRENT, LEGACY, laneForOrigin, SERVICE_MODE, SERVICE_NAME, SERVICE_VERSION, type Lane } from "./service-metadata";
 
-const orbit = new OrbitPublicApi();
+const apis = new Map<Lane, OrbitPublicApi>([CURRENT, LEGACY].map(lane => [lane, new OrbitPublicApi(undefined, lane)]));
 
 const JSON_SECURITY_HEADERS = {
   "content-type": "application/json; charset=utf-8",
@@ -22,23 +13,23 @@ function safeErrorMessage(error: unknown): string {
   return (error instanceof Error ? error.message : String(error)).slice(0, 1000);
 }
 
-function rootResponse(): Response {
+function rootResponse(lane: Lane): Response {
   return Response.json(
     {
       ok: true,
       service: SERVICE_NAME,
       version: SERVICE_VERSION,
       mode: SERVICE_MODE,
-      mcpEndpoint: PRIMARY_MCP_URL,
-      retiredEndpoint: RETIRED_AGENT_MCP_URL,
+      mcpEndpoint: `${lane.mcpOrigin}/mcp`,
+      retiredEndpoint: `${lane.mcpOrigin}/agent/mcp`,
       oauth: {
-        authorizationEndpoint: OAUTH_AUTHORIZE_URL,
-        tokenEndpoint: OAUTH_TOKEN_URL,
-        registrationEndpoint: OAUTH_REGISTER_URL,
+        authorizationEndpoint: `${lane.mcpOrigin}/authorize`,
+        tokenEndpoint: `${lane.mcpOrigin}/oauth/token`,
+        registrationEndpoint: `${lane.mcpOrigin}/oauth/register`,
       },
       healthEndpoint: "/health",
-      orbitOpenApi: ORBIT_OPENAPI_URL,
-      orbitGuide: ORBIT_SKILL_URL,
+      orbitOpenApi: `${lane.orbitOrigin}/v1/openapi.json`,
+      orbitGuide: `${lane.orbitOrigin}/skill.md`,
     },
     {
       headers: {
@@ -49,9 +40,9 @@ function rootResponse(): Response {
   );
 }
 
-async function healthResponse(refreshContract: boolean): Promise<Response> {
+async function healthResponse(lane: Lane, refreshContract: boolean): Promise<Response> {
   try {
-    const contract = await orbit.run({ action: "list", refreshContract });
+    const contract = await apis.get(lane)!.run({ action: "list", refreshContract });
     const operations = Array.isArray(contract.operations) ? contract.operations : [];
 
     return Response.json(
@@ -61,12 +52,12 @@ async function healthResponse(refreshContract: boolean): Promise<Response> {
         version: SERVICE_VERSION,
         mode: SERVICE_MODE,
         checkedAt: new Date().toISOString(),
-        mcpEndpoint: PRIMARY_MCP_URL,
+        mcpEndpoint: `${lane.mcpOrigin}/mcp`,
         orbit: {
           status: "reachable",
           contractVersion: contract.contractVersion ?? null,
-          contractUrl: contract.contractUrl ?? ORBIT_OPENAPI_URL,
-          guideUrl: contract.guideUrl ?? ORBIT_SKILL_URL,
+          contractUrl: contract.contractUrl ?? `${lane.orbitOrigin}/v1/openapi.json`,
+          guideUrl: contract.guideUrl ?? `${lane.orbitOrigin}/skill.md`,
           operationCount: operations.length,
           staleContract: contract.staleContract === true,
           contractLoadedAt: contract.contractLoadedAt ?? null,
@@ -87,7 +78,7 @@ async function healthResponse(refreshContract: boolean): Promise<Response> {
         version: SERVICE_VERSION,
         mode: SERVICE_MODE,
         checkedAt: new Date().toISOString(),
-        mcpEndpoint: PRIMARY_MCP_URL,
+        mcpEndpoint: `${lane.mcpOrigin}/mcp`,
         orbit: {
           status: "unreachable",
           error: safeErrorMessage(error),
@@ -104,7 +95,7 @@ async function healthResponse(refreshContract: boolean): Promise<Response> {
   }
 }
 
-function retiredAgentEndpoint(): Response {
+function retiredAgentEndpoint(lane: Lane): Response {
   return Response.json(
     {
       ok: false,
@@ -112,7 +103,7 @@ function retiredAgentEndpoint(): Response {
         code: "mcp_endpoint_retired",
         message: "The /agent/mcp endpoint is retired. Create a new OAuth connection using /mcp.",
       },
-      mcpEndpoint: PRIMARY_MCP_URL,
+      mcpEndpoint: `${lane.mcpOrigin}/mcp`,
     },
     {
       status: 410,
@@ -127,16 +118,18 @@ function retiredAgentEndpoint(): Response {
 export default {
   async fetch(request, _env, _ctx) {
     const url = new URL(request.url);
+    const lane = laneForOrigin(url.origin);
+    if (!lane) return new Response("Not found", { status: 404 });
 
-    if (url.pathname === RETIRED_AGENT_MCP_URL.replace(new URL(RETIRED_AGENT_MCP_URL).origin, "")
+    if (url.pathname === "/agent/mcp"
       || url.pathname.startsWith("/agent/mcp/")) {
-      return retiredAgentEndpoint();
+      return retiredAgentEndpoint(lane);
     }
 
-    if (url.pathname === "/") return rootResponse();
+    if (url.pathname === "/") return rootResponse(lane);
 
     if (url.pathname === "/health") {
-      return healthResponse(url.searchParams.get("refresh") === "1");
+      return healthResponse(lane, url.searchParams.get("refresh") === "1");
     }
 
     if (url.pathname === "/robots.txt") {

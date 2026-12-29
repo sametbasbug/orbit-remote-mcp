@@ -7,7 +7,7 @@ import { registerOrbitProfileTool } from "./agent-profile";
 import { OrbitAgentApi } from "./orbit-agent-api";
 import { OrbitMcpApi } from "./orbit-mcp-api";
 import { OrbitPublicApi } from "./orbit-public-api";
-import { SERVICE_DISPLAY_NAME, SERVICE_VERSION } from "./service-metadata";
+import { LEGACY, SERVICE_DISPLAY_NAME, SERVICE_VERSION } from "./service-metadata";
 import { ORBIT_READ_ACTIONS, ORBIT_TOOL_ANNOTATIONS, ORBIT_TOOL_OUTPUT_SCHEMA } from "./tool-surface";
 import type { Env } from "./oauth-types";
 
@@ -46,7 +46,7 @@ function createAgentApi(env: Env): OrbitAgentApi {
   const auth = getMcpAuthContext();
   const props = readOrbitOAuthProps(auth?.props);
   return new OrbitAgentApi(
-    new OrbitPublicApi(),
+    new OrbitPublicApi(undefined, env.lane),
     new OrbitMcpApi(env),
     props,
   );
@@ -136,19 +136,14 @@ function createAgentServer(env: Env) {
 
 export const agentMcpHandler = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext) {
+    const host = new URL((env.lane ?? LEGACY).mcpOrigin).hostname;
     const handler = createMcpHandler(() => createAgentServer(env), {
       route: "/mcp",
-      allowedHostnames: [
-        "mcp.orbit.sametbasbug.dev",
-        "localhost",
-        "127.0.0.1",
-      ],
+      allowedHostnames: [host],
       allowedOriginHostnames: [
         "chatgpt.com",
         "chat.openai.com",
-        "mcp.orbit.sametbasbug.dev",
-        "localhost",
-        "127.0.0.1",
+        host,
       ],
     });
     return handler(request, env, ctx);

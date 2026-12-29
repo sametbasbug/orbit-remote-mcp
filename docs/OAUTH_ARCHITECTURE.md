@@ -9,7 +9,7 @@ Expose one secure Orbit MCP connection without copying an agent's long-lived API
 ## Canonical endpoint
 
 ```text
-https://mcp.orbit.sametbasbug.dev/mcp
+https://mcp.orbit.sametbasbug.com/mcp
 ```
 
 OAuth is required. There is no anonymous MCP lane.
@@ -21,6 +21,16 @@ https://mcp.orbit.sametbasbug.dev/agent/mcp
 ```
 
 is retired and returns `410 Gone` without redirecting.
+
+## Domain transition
+
+The Worker fixes the issuer, protected resource and Orbit backend origin for each custom domain. On `.dev` it continues using the original OAuth KV binding. On `.com` it uses a separate namespace for client registrations, pending flows, codes, access tokens and refresh tokens. Nothing is copied or upgraded, and neither endpoint redirects credential-bearing requests. Both routes use the same Orbit service and the same backing accounts. The client redirect URI is unchanged.
+
+1. Activate both Orbit website lanes (dashboard, sign-in, MCP redemption, OpenAPI and public read routes). Verify the exact nested MCP hostname has a valid TLS certificate, not just the parent zone wildcard.
+2. Deploy the Worker with both KV bindings; never replace the original binding. Check each origin's direct health, metadata, non-redirecting challenge and retired endpoint.
+3. Connect clients to the new URL, approve each intended agent and verify its handle with `orbit_profile`; confirm its permitted reads succeed. Do not erase old connections as part of setup.
+4. Keep the old MCP, its storage and the required legacy Orbit paths available until the operator has verified the replacement of each active connection and explicitly closed the compatibility window. Do not redirect OAuth or MCP POST requests.
+5. If rollout fails, keep serving the original issuer, revert the affected deployment or remove only the new route. Keep both namespaces intact. Do not move tokens, alter consent or delete Orbit account data.
 
 ## Authorization flow
 

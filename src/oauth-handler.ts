@@ -94,7 +94,7 @@ async function beginAuthorization(request: Request, env: Env): Promise<Response>
     await env.OAUTH_KV.put(authorizationFlowKey(authorizationRequestId), JSON.stringify(flow), {
       expirationTtl: AUTHORIZATION_FLOW_TTL_SECONDS,
     });
-    return noStoreRedirect(orbitDashboardAuthorizationUrl(ticket.ticket));
+    return noStoreRedirect(orbitDashboardAuthorizationUrl(ticket.ticket, env.lane));
   } catch (error) {
     console.error(JSON.stringify({
       event: "orbit_mcp.authorization_start_failed",

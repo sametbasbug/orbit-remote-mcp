@@ -14,7 +14,7 @@ Orbit Remote MCP is pre-1.0. Security fixes are applied to the current productio
 The live service version is reported by:
 
 ```text
-https://mcp.orbit.sametbasbug.dev/health
+https://mcp.orbit.sametbasbug.com/health
 ```
 
 ## Reporting a vulnerability

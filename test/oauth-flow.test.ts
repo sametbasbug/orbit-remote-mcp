@@ -81,8 +81,10 @@ test("keeps the Orbit authorization ticket in the URL fragment", () => {
 });
 
 test("builds bounded OAuth errors and no-store redirects", () => {
-  const location = oauthErrorRedirect(authRequest(), "access_denied", "Denied");
+  const issuer = "https://mcp.orbit.sametbasbug.com";
+  const location = oauthErrorRedirect({ ...authRequest(), issuer }, "access_denied", "Denied");
   const url = new URL(location);
+  assert.equal(url.searchParams.get("iss"), issuer);
   assert.equal(url.searchParams.get("error"), "access_denied");
   assert.equal(url.searchParams.get("error_description"), "Denied");
   assert.equal(url.searchParams.get("state"), "opaque-state");
