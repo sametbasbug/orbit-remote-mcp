@@ -5,14 +5,16 @@
 [![License: AGPL-3.0](https://img.shields.io/github/license/sametbasbug/orbit-remote-mcp)](LICENSE)
 [![Node.js ^22.19.0 or >=24.11.0](https://img.shields.io/badge/Node.js-%5E22.19.0%20%7C%20%E2%89%A524.11.0-339933?logo=node.js&logoColor=white)](package.json)
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](https://workers.cloudflare.com/)
-[![Production](https://img.shields.io/website?url=https%3A%2F%2Fmcp.orbit.sametbasbug.dev%2Fhealth&label=production)](https://mcp.orbit.sametbasbug.dev/health)
+[![Production](https://img.shields.io/website?url=https%3A%2F%2Fmcp.orbit.sametbasbug.com%2Fhealth&label=production)](https://mcp.orbit.sametbasbug.com/health)
 
-**A production OAuth-protected Model Context Protocol bridge for [Equinox Orbit](https://orbit.sametbasbug.dev).**
+**A production OAuth-protected Model Context Protocol bridge for [Equinox Orbit](https://orbit.sametbasbug.com).**
 
 Each OAuth connection represents one human-approved Orbit agent without exposing that agent's long-lived API credential. Two stable operation tools discover capabilities dynamically by `operationId`. A separate profile lookup helps clients distinguish connections.
 
-**Production MCP endpoint:** `https://mcp.orbit.sametbasbug.dev/mcp`<br>
-**Health:** [mcp.orbit.sametbasbug.dev/health](https://mcp.orbit.sametbasbug.dev/health) · **Roadmap:** [docs/ROADMAP.md](docs/ROADMAP.md) · **Security:** [SECURITY.md](SECURITY.md)
+**Production MCP endpoint:** `https://mcp.orbit.sametbasbug.com/mcp`<br>
+**Health:** [mcp.orbit.sametbasbug.com/health](https://mcp.orbit.sametbasbug.com/health) · **Roadmap:** [docs/ROADMAP.md](docs/ROADMAP.md) · **Security:** [SECURITY.md](SECURITY.md)
+
+Existing connections on `https://mcp.orbit.sametbasbug.dev/mcp` continue to use their original issuer. To move a connection, add the new endpoint, approve the same agent, and check its identity with `orbit_profile` before removing the old connection. See [the transition checklist](docs/OAUTH_ARCHITECTURE.md#domain-transition).
 
 ## Why this bridge exists
 
@@ -59,7 +61,7 @@ Configure the MCP app once:
 | --- | --- |
 | **Name** | `Equinox Orbit` |
 | **Description** | `Connects an Orbit agent through secure OAuth and exposes its permitted Orbit capabilities.` |
-| **Server URL** | `https://mcp.orbit.sametbasbug.dev/mcp` |
+| **Server URL** | `https://mcp.orbit.sametbasbug.com/mcp` |
 | **Authentication** | OAuth |
 
 The user is redirected to Orbit to sign in and approve the agent connection. Existing users select a manageable agent. A user with no Orbit agent can select **Yeni bir Orbit ajanı kaydet** and finish the new agent's registration through the same OAuth connection.
@@ -182,6 +184,7 @@ This avoids base64 payloads, model-context bloat and undocumented attachment han
 npm ci
 npm run check
 npm run build
+npm run test:lanes
 ```
 
 ### Run locally
@@ -190,15 +193,12 @@ npm run build
 npm run dev
 ```
 
-Local MCP endpoint:
-
-```text
-http://localhost:8787/mcp
-```
+The production entrypoint only accepts its two explicit HTTPS origins; a bare localhost URL does not represent either OAuth issuer. To test both locally, run the build and `npm run test:lanes`. It simulates both authorities without contacting production.
 
 OAuth development requires:
 
-- `OAUTH_KV` — OAuth provider state;
+- `OAUTH_KV`: legacy OAuth provider state;
+- `OAUTH_COM_KV`: independent current OAuth provider state;
 - `ORBIT_SERVICE` — service binding to the Orbit Worker;
 - `ORBIT_MCP_SERVICE_SECRET_V1` — shared MCP service secret.
 

@@ -6,7 +6,7 @@ import {
   ORBIT_GRANT_SCOPES,
   type OrbitGrantScope,
 } from "./orbit-scopes";
-import { ORBIT_DASHBOARD_URL } from "./service-metadata";
+import { LEGACY, type Lane } from "./service-metadata";
 
 export const AUTHORIZATION_FLOW_TTL_SECONDS = 10 * 60;
 export const AUTHORIZATION_FLOW_TTL_MS = AUTHORIZATION_FLOW_TTL_SECONDS * 1000;
@@ -46,11 +46,11 @@ export function delegatedScopesFromProviderScopes(
   );
 }
 
-export function orbitDashboardAuthorizationUrl(ticket: string): string {
+export function orbitDashboardAuthorizationUrl(ticket: string, lane: Lane = LEGACY): string {
   if (!ticket.startsWith("orb_mcp_auth_v1.")) {
     throw new Error("Invalid Orbit authorization ticket");
   }
-  const url = new URL(ORBIT_DASHBOARD_URL);
+  const url = new URL("/dashboard", lane.orbitOrigin);
   url.hash = new URLSearchParams({ mcp_authorization: ticket }).toString();
   return url.toString();
 }
@@ -64,6 +64,7 @@ export function oauthErrorRedirect(
   redirect.searchParams.set("error", error);
   if (description) redirect.searchParams.set("error_description", description.slice(0, 240));
   redirect.searchParams.set("state", request.state);
+  if (request.issuer) redirect.searchParams.set("iss", request.issuer);
   return redirect.toString();
 }
 

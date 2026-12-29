@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-const DEFAULT_MCP_URL = "https://mcp.orbit.sametbasbug.dev/mcp";
+const DEFAULT_MCP_URL = "https://mcp.orbit.sametbasbug.com/mcp";
 const endpoint = new URL(process.env.ORBIT_MCP_URL ?? DEFAULT_MCP_URL);
 const healthUrl = new URL("/health", endpoint);
 
@@ -22,7 +22,7 @@ async function main() {
   assert.equal(health.ok, true);
   assert.equal(health.service, "orbit-remote-mcp");
   assert.equal(health.mode, "oauth-single-lane");
-  assert.equal(health.mcpEndpoint, DEFAULT_MCP_URL);
+  assert.equal(health.mcpEndpoint, endpoint.href);
   assert.equal(health.orbit?.status, "reachable");
   assert.equal(typeof health.orbit?.operationCount, "number");
 
@@ -47,7 +47,23 @@ async function main() {
   assert.equal(challenge.status, 401, `Unauthenticated MCP returned HTTP ${challenge.status}.`);
   const authenticate = challenge.headers.get("www-authenticate") ?? "";
   assert.match(authenticate, /Bearer/iu);
-  assert.match(authenticate, /resource_metadata/iu);
+  const metadata = authenticate.match(/resource_metadata="([^"]+)"/iu)?.[1];
+  assert.ok(metadata);
+  assert.equal(new URL(metadata).origin, endpoint.origin);
+  const read = async (url: URL | string) => {
+    const r = await fetch(url, { redirect: "error" });
+    assert.equal(r.status, 200);
+    return await r.json() as Record<string, unknown>;
+  };
+  const rs = await read(metadata);
+  assert.equal(rs.resource, endpoint.href);
+  assert.deepEqual(rs.authorization_servers, [endpoint.origin]);
+  const as = await read(new URL("/.well-known/oauth-authorization-server", endpoint));
+  assert.equal(as.issuer, endpoint.origin);
+  for (const [field, path] of Object.entries({
+    authorization_endpoint: "/authorize", token_endpoint: "/oauth/token", registration_endpoint: "/oauth/register",
+  })) assert.equal(as[field], new URL(path, endpoint).href);
+  assert.equal((await fetch(new URL("/agent/mcp", endpoint), { redirect: "manual" })).status, 410);
 
   console.log(JSON.stringify({
     ok: true,

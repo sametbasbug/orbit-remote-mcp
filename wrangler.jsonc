@@ -10,12 +10,20 @@
     {
       "pattern": "mcp.orbit.sametbasbug.dev",
       "custom_domain": true
+    },
+    {
+      "pattern": "mcp.orbit.sametbasbug.com",
+      "custom_domain": true
     }
   ],
   "kv_namespaces": [
     {
       "binding": "OAUTH_KV",
       "id": "5d641d95f7484a24b96d46384f5ae818"
+    },
+    {
+      "binding": "OAUTH_COM_KV",
+      "id": "0ae62483649d4c88843d6c3f1ff2a05c"
     }
   ],
   "services": [

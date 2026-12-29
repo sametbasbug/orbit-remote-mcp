@@ -2,12 +2,24 @@ export const SERVICE_NAME = "orbit-remote-mcp";
 export const SERVICE_DISPLAY_NAME = "Orbit";
 export const SERVICE_VERSION = "0.5.3-beta.2";
 export const SERVICE_MODE = "oauth-single-lane";
-export const PRIMARY_ORIGIN = "https://mcp.orbit.sametbasbug.dev";
-export const PRIMARY_MCP_URL = `${PRIMARY_ORIGIN}/mcp`;
-export const RETIRED_AGENT_MCP_URL = `${PRIMARY_ORIGIN}/agent/mcp`;
-export const OAUTH_AUTHORIZE_URL = `${PRIMARY_ORIGIN}/authorize`;
-export const OAUTH_TOKEN_URL = `${PRIMARY_ORIGIN}/oauth/token`;
-export const OAUTH_REGISTER_URL = `${PRIMARY_ORIGIN}/oauth/register`;
-export const OAUTH_CALLBACK_URL = `${PRIMARY_ORIGIN}/oauth/orbit/callback`;
-export const ORBIT_ORIGIN = "https://orbit.sametbasbug.dev";
-export const ORBIT_DASHBOARD_URL = `${ORBIT_ORIGIN}/dashboard`;
+
+export const LEGACY = Object.freeze({
+  mcpOrigin: "https://mcp.orbit.sametbasbug.dev",
+  orbitOrigin: "https://orbit.sametbasbug.dev",
+} as const);
+
+export const CURRENT = Object.freeze({
+  mcpOrigin: "https://mcp.orbit.sametbasbug.com",
+  orbitOrigin: "https://orbit.sametbasbug.com",
+} as const);
+
+export type Lane = typeof CURRENT | typeof LEGACY;
+
+export function laneForOrigin(origin: string): Lane | undefined {
+  if (origin === CURRENT.mcpOrigin) return CURRENT;
+  if (origin === LEGACY.mcpOrigin) return LEGACY;
+  return undefined;
+}
+
+// Backward-compatible defaults for offline consumers of the public API helper.
+export const ORBIT_ORIGIN = LEGACY.orbitOrigin;

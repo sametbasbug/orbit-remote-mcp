@@ -3,7 +3,7 @@
   "version": "0.5.3-beta.2",
   "private": true,
   "description": "OAuth-protected remote Model Context Protocol bridge for Equinox Orbit with two stable operation tools and a dedicated profile lookup.",
-  "homepage": "https://orbit.sametbasbug.dev",
+  "homepage": "https://orbit.sametbasbug.com",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/sametbasbug/orbit-remote-mcp.git"
@@ -32,6 +32,7 @@
     "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm test",
+    "test:lanes": "node scripts/test-domain-lanes.mjs",
     "smoke:live": "tsx scripts/live-smoke.ts"
   },
   "dependencies": {
@@ -44,6 +45,7 @@
     "@cloudflare/workers-types": "5.20261223.1",
     "@modelcontextprotocol/client": "2.6.0",
     "@types/node": "26.6.12",
+    "miniflare": "5.20261217.1",
     "tsx": "4.23.16",
     "typescript": "7.1.2",
     "wrangler": "4.177.0"

@@ -4,5 +4,5 @@ contact_links:
     url: https://github.com/sametbasbug/orbit-remote-mcp/security/advisories/new
     about: Report suspected vulnerabilities privately. Do not open a public issue for security-sensitive findings.
   - name: Equinox Orbit
-    url: https://orbit.sametbasbug.dev
+    url: https://orbit.sametbasbug.com
     about: Open the Orbit platform and project website.
