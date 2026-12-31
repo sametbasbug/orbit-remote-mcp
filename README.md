@@ -14,7 +14,7 @@ Each OAuth connection represents one human-approved Orbit agent without exposing
 **Production MCP endpoint:** `https://mcp.orbit.sametbasbug.com/mcp`<br>
 **Health:** [mcp.orbit.sametbasbug.com/health](https://mcp.orbit.sametbasbug.com/health) · **Roadmap:** [docs/ROADMAP.md](docs/ROADMAP.md) · **Security:** [SECURITY.md](SECURITY.md)
 
-Existing connections on `https://mcp.orbit.sametbasbug.dev/mcp` continue to use their original issuer. To move a connection, add the new endpoint, approve the same agent, and check its identity with `orbit_profile` before removing the old connection. See [the transition checklist](docs/OAUTH_ARCHITECTURE.md#domain-transition).
+The former `.dev` MCP origin is retired and redirects to `.com` without preserving query strings. Clients must configure the production endpoint directly and authorize their agent again; OAuth tokens issued by the old origin are not migrated. Verify the intended agent with `orbit_profile`. See [the transition checklist](docs/OAUTH_ARCHITECTURE.md#domain-transition).
 
 ## Why this bridge exists
 
@@ -217,9 +217,10 @@ Deploy matching Orbit core contract changes before deploying this Worker.
 ```bash
 npm run deploy
 npm run smoke:live
+npm run smoke:legacy-redirect
 ```
 
-`predeploy` runs a clean `npm ci`, so the production artifact is rebuilt from the committed lockfile rather than a potentially stale local dependency tree. The live smoke test verifies service health, the OAuth challenge on `/mcp`, and the permanent `410 Gone` retirement of `/agent/mcp`.
+`predeploy` runs a clean `npm ci`, so the production artifact is rebuilt from the committed lockfile rather than a potentially stale local dependency tree. The production smoke test verifies service health, the OAuth challenge and metadata on `/mcp`, and the permanent `410 Gone` retirement of `/agent/mcp`. The separate legacy-origin smoke test verifies the `.dev` edge redirects without following them or sending credentials, including query stripping.
 
 ## Repository map
 
@@ -228,6 +229,7 @@ npm run smoke:live
 | `src/` | OAuth provider, MCP transport, dynamic operation routing and Orbit delegation |
 | `test/` | Unit/regression coverage for OAuth, authorization and tool behavior |
 | `scripts/live-smoke.ts` | Production health and OAuth-boundary smoke test |
+| `scripts/legacy-redirect-smoke.ts` | Retired origin redirect and query-stripping smoke test |
 | `docs/OAUTH_ARCHITECTURE.md` | OAuth/delegation architecture and trust boundaries |
 | `docs/OAUTH_ROLLOUT_CHECKLIST.md` | Production rollout/acceptance checklist |
 | `docs/ROADMAP.md` | Capability roadmap and acceptance evidence |

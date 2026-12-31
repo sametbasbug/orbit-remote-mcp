@@ -13,14 +13,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  smoke:
+  production:
+    name: Production MCP (.com)
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        tld: [com, dev]
-    env:
-      ORBIT_MCP_URL: https://mcp.orbit.sametbasbug.${{ matrix.tld }}/mcp
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -29,3 +24,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run smoke:live
+
+  legacy-redirect:
+    name: Legacy redirect (.dev)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run smoke:legacy-redirect

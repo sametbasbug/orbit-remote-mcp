@@ -33,7 +33,8 @@
     "typecheck": "tsc --noEmit",
     "check": "npm run typecheck && npm test",
     "test:lanes": "node scripts/test-domain-lanes.mjs",
-    "smoke:live": "tsx scripts/live-smoke.ts"
+    "smoke:live": "tsx scripts/live-smoke.ts",
+    "smoke:legacy-redirect": "tsx scripts/legacy-redirect-smoke.ts"
   },
   "dependencies": {
     "@cloudflare/workers-oauth-provider": "1.5.0",
