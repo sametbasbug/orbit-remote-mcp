@@ -17,14 +17,16 @@ OAuth is required. There is no anonymous MCP lane.
 The former endpoint:
 
 ```text
-https://mcp.orbit.sametbasbug.dev/agent/mcp
+https://mcp.orbit.sametbasbug.com/agent/mcp
 ```
 
 is retired and returns `410 Gone` without redirecting.
 
 ## Domain transition
 
-The Worker fixes the issuer, protected resource and Orbit backend origin for each custom domain. On `.dev` it continues using the original OAuth KV binding. On `.com` it uses a separate namespace for client registrations, pending flows, codes, access tokens and refresh tokens. Nothing is copied or upgraded, and neither endpoint redirects credential-bearing requests. Both routes use the same Orbit service and the same backing accounts. The client redirect URI is unchanged.
+The migration compatibility window has closed. Production serves OAuth and MCP only on `.com`; the retired `.dev` hostname responds at the edge with a permanent redirect preserving the path but dropping the query. Clients must connect directly to `.com` and reauthorize rather than following redirects with credentials. No tokens or grants are copied across issuers.
+
+During the transition, the Worker fixed the issuer, protected resource and Orbit backend origin for each custom domain, with the original OAuth KV binding on `.dev` and a separate namespace on `.com`. Both lanes used the same Orbit service and backing accounts. The following historical checklist describes how to perform such a transition without moving credentials:
 
 1. Activate both Orbit website lanes (dashboard, sign-in, MCP redemption, OpenAPI and public read routes). Verify the exact nested MCP hostname has a valid TLS certificate, not just the parent zone wildcard.
 2. Deploy the Worker with both KV bindings; never replace the original binding. Check each origin's direct health, metadata, non-redirecting challenge and retired endpoint.
